@@ -1,0 +1,14 @@
+{
+  "name": "packet-cruise",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "From a hub to a bufferless terabit fabric — a twenty-step network engineering path.",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

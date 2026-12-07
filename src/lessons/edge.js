@@ -1,0 +1,115 @@
+// Part V — The Edge. Everything above was knowledge. This is where it stops being enough.
+export default [
+  {
+    id: "walls",
+    part: "edge",
+    title: "The three walls",
+    subtitle: "Why the next switch cannot simply be a bigger version of the last one.",
+    blocks: [
+      { t: "from", prev: "the estate keeps widening", now: "why the next switch cannot simply be bigger" },
+      { t: "lead", html: "You now know how a switch works. So the obvious next step is to build a 4&times; bigger one. You cannot &mdash; and the reason is that <b>three independent budgets saturate at the same moment</b>." },
+      { t: "fig", kind: "walls", caption: "Schematic, not to scale: each bar is what a 1.6 Tb/s port <b>demands</b>, and the tick is what the current design <b>provides</b>." },
+      { t: "p", html: "<b>The wire wall.</b> Pluggable optics cost roughly <b>10&ndash;20 pJ per bit</b>. At 1.6 Tb/s that is 16&ndash;32 W <em>per port</em>, before any switching happens. A 64-port box spends about a kilowatt turning light on and off." },
+      { t: "p", html: "<b>The packet wall.</b> Forwarding cost is per <em>packet</em>, not per bit. A 1.6 Tb/s port carrying minimum 64-byte frames must decide <b>2.38 billion times per second</b> &mdash; and a 102.4 Tb/s box, <b>~152 billion times per second</b>. Parser, ACL, and queue logic do not scale with bandwidth; they scale with packets." },
+      { t: "p", html: "<b>The memory wall.</b> To ride out congestion by buffering, you must hold a bandwidth-delay product. 1.6 Tb/s &times; 100 ms RTT = <b>20 GB per port</b>. On-chip memory is a few hundred megabytes. The arithmetic is not close." },
+      { t: "key", label: "The conclusion", html: "You cannot scale store-and-forward linearly, because <b>energy, packet rate and buffer bandwidth hit their ceilings together</b>. Any path forward has to remove one of the three, not enlarge it." },
+      { t: "note", label: "Which is why the estate widens", html: "If one box cannot hold more, you buy more boxes. That is the &ldquo;wider and wider estate&rdquo; &mdash; and it is a symptom, not a strategy. The next lesson makes that explicit." },
+    ],
+  },
+  {
+    id: "estate",
+    part: "edge",
+    title: "Wider and wider: why the estate grows",
+    subtitle: "Every capacity step has historically been bought with more boxes, more optics, and more power.",
+    blocks: [
+      { t: "lead", html: "Capacity has been doubling reliably. What has not doubled is <b>what one box can physically contain</b>." },
+      { t: "table", head: ["Constraint", "Limit", "Consequence"], rows: [
+        ["Reticle size", "~800 mm&sup2; of silicon per die", "Switch ASICs are already at the mask limit; you scale by more dies, not bigger ones"],
+        ["Power delivery", "~1&ndash;2 kW per rack unit of switching", "More bandwidth per box means liquid cooling or more boxes"],
+        ["Front-panel density", "~1 W per 100 Gb/s of optics, plus connector area", "Ports run out of panel before the silicon runs out"],
+        ["Optical reach", "DAC ~3 m, AOC ~30 m, optics ~km", "Distant capacity must be reached with expensive, power-hungry optics"],
+        ["Radix", "51.2 T &divide; 400 G = 128 ports", "To connect more endpoints you add a switching tier"],
+      ] },
+      { t: "p", html: "So the industry builds <b>fabrics</b>: spine/leaf, or rail-optimised topologies for AI clusters. Aggregate capacity goes up, but so does the count of switches, the count of optical links, the power, and the number of independent things that can fail. That is the widening estate." },
+            { t: "fig", kind: "radix", caption: "Same silicon, faster ports, fewer of them. Connecting 512 servers needs <b>more</b> ASICs at 1.6 T than at 400 G — that is the estate widening." },
+{ t: "key", label: "Restating the problem", html: "The estate widens because <b>each box is capped by a different physics limit</b> &mdash; silicon area, power, panel density, optical reach. You cannot fix a four-constraint problem with one bigger box." },
+      { t: "note", label: "The commercial pull", html: "AI training clusters make this acute: they need enormous <b>all-to-all</b> bandwidth with <b>bounded tail latency</b>, because one slow link extends the whole job. That is the workload that makes a fundamentally different device worth building." },
+    ],
+  },
+  {
+    id: "bufferless",
+    part: "edge",
+    title: "The idea: a switch with no packet buffer",
+    subtitle: "If you already know the departure time, you do not need a queue. You need a delay.",
+    blocks: [
+      { t: "lead", html: "Store-and-forward exists because a switch cannot know, at ingress, when an output will be free &mdash; so it guesses, by buffering, and lets statistics sort it out. <b>Remove the guess and the buffer becomes unnecessary.</b>" },
+      { t: "p", html: "The mechanism is <b>tell-and-go</b>. A short control message reserves <code>output / wavelength / slot</code> at every hop <em>before</em> the data arrives. The data then rides slots that are already configured. The fabric never parses a payload header, and it never queues a packet &mdash; contention was resolved upstream." },
+      { t: "fig", kind: "slots", caption: "Top: a statistical switch, where arrival timing is random and the queue absorbs the variance. Bottom: a scheduled fabric, where departure times are assigned and <b>nothing waits</b>. Press <b>Inject load</b>." },
+      { t: "p", html: "What remains inside the device is not memory but <b>delay</b>. And a delay is a length of glass: light travels about 5 ns per metre, so <b>1 &micro;s of buffering is 200 m of fibre</b> &mdash; and at 1.6 Tb/s, 1 &micro;s is only 200 KB. Compare that with the 20 GB a 100 ms statistical buffer would demand." },
+      { t: "code", text: `1.6 Tb/s  x  1 us      = 1.6 Mbit      = 200 KB in flight
+200 KB     /  100 ns slot = 10 slots      per output
+10 slots   =  1,2,4,8-deep binary delay-line tree
+             ~400 m of fibre, a coffee-tin spool per port group` },
+      { t: "key", label: "The inversion", html: "Buffer depth collapses by <b>five orders of magnitude</b>, because you stopped betting on statistics. And buffering stops costing transistors: it costs <b>glass</b>, which is roughly a thousand times cheaper per bit than SRAM and burns no refresh power." },
+      { t: "note", label: "The three hard parts", html: "A 1.6 Tb/s schedule must be recomputed every few microseconds; grants must account for <b>propagation delay per hop</b>; and a scheduled network is brittle &mdash; a dead laser invalidates every reservation through it. Those are the research problems, and each is a scheduling or engineering problem, not a physics impossibility." },
+    ],
+  },
+  {
+    id: "preamble",
+    part: "edge",
+    title: "The preamble as the master timing variable",
+    subtitle: "The eight most boring bytes on the wire turn out to set the whole budget.",
+    blocks: [
+      { t: "lead", html: "Back in {{L:frame}} the preamble was 9.5% of a minimum frame and pure overhead. Here it becomes the thing that decides whether the device is possible at all." },
+      { t: "p", html: "Duration of the 64-bit preamble on one lane:" },
+      { t: "table", head: ["Per-lane rate", "Preamble duration", "Compared to an SOA gate (~1 ns)"], rows: [
+        ["50 Gb/s", "1.28 ns", "comparable"],
+        ["100 Gb/s", "640 ps", "1.5&times; shorter"],
+        ["200 Gb/s", "320 ps", "3&times; shorter"],
+        ["400 Gb/s", "160 ps", "6&times; shorter"],
+      ] },
+            { t: "fig", kind: "preambleScale", caption: "Log time scale. The preamble sits <b>three orders of magnitude below</b> the fastest switch. Switch lane rate to see the gap widen." },
+{ t: "p", html: "No data path can read a preamble and then reconfigure itself in response. The preamble is <b>three to four orders of magnitude shorter than the fastest switch</b>. So the fabric state must already be correct before the burst arrives &mdash; <b>tell-and-go is not a design preference, it is the only physically available option</b> at these rates." },
+      { t: "p", html: "Now invert the dependency. A burst-mode receiver must re-settle <b>AGC and clock recovery</b> on every burst &mdash; tens to hundreds of nanoseconds. That number, not the Ethernet frame size, sets the floor on burst length. And burst length sets the slot, which sets the buffer depth, which sets how fast the scheduler must run:" },
+      { t: "code", text: `settling time -> min burst -> slot size -> slots per buffer -> scheduler rate` },
+      { t: "key", label: "The wow", html: "The preamble exists because the receiver does not know what is coming. In a scheduled fabric it does &mdash; it knows the slot, source, wavelength and power in advance. So the preamble can be <b>deleted</b>. That reclaims <b>9.5% of the wire</b>: ~152 Gb/s per 1.6 T port, ~9.8 Tb/s per 102 T fabric. A statistical fabric must pay it. A deterministic one need not." },
+      { t: "note", label: "The one number that decides everything", html: "Burst-mode settling time for a 200 G/lane PAM4 receiver from a cold power/phase state. If it is 200 ns and you wanted 100 ns slots, the design is dead. That measurement is the cheapest experiment in this entire course &mdash; and it is not well published at 1.6 T. <b>Go and measure it.</b>" },
+    ],
+  },
+  {
+    id: "problems",
+    part: "edge",
+    title: "The open problems",
+    subtitle: "Four measurements, each of which can falsify the idea cheaply.",
+    blocks: [
+      { t: "lead", html: "An idea is only research-grade if you can state exactly what would kill it. Here are the four things nobody has clearly published for 1.6 T, and each is a bench experiment rather than a fab commitment." },
+      { t: "ol", items: [
+        "<b>Burst-mode settling.</b> How long does a 200 G/lane receiver need, from a cold power and phase state, to reach a usable bit-error rate? This sets the slot size, and everything downstream.",
+        "<b>Phase continuity through the buffer.</b> Can a burst survive a delay line and a gate without regeneration, keeping coherence across the switching event? If not, you pay a re-acquisition cost per slot.",
+        "<b>Header-free forwarding at 2.38 Gpps.</b> Can a correlator or slot decoder resolve control information without a table walk or packet memory? If it needs a memory access per packet, you have recreated the memory wall.",
+        "<b>Slot alignment precision.</b> Can the scheduler place a burst in its slot to a fraction of a symbol period, or must you retain a short alignment guard? The guard size is a direct tax on the 9.5% you just reclaimed.",
+      ] },
+      { t: "key", label: "Why this is a good position", html: "None of the four requires new physics. Each is a bench measurement with a clear pass/fail. That means you can <b>de-risk the entire thesis for the price of an optical lab bench</b>, before anyone commits to building a device." },
+      { t: "note", label: "The mistake to avoid", html: "Do not start by designing the switch. Start by measuring the settling time and the phase continuity. If either fails, every diagram you drew is decoration." },
+    ],
+  },
+  {
+    id: "explore",
+    part: "edge",
+    title: "How to take this further",
+    subtitle: "A short, concrete research plan you can start on your own.",
+    blocks: [
+      { t: "lead", html: "The whole course has been one long setup for a single sentence: <b>pick one wall, keep one invariant, and measure.</b>" },
+      { t: "fig", kind: "checklist", caption: "Tick these off as you go. Progress is stored in this browser." },
+      { t: "p", html: "<b>The falsifying experiment.</b> One 1.6 T port, one four-stage binary fibre delay-line tree, one tell-and-go controller. If you cannot hold 2.38 Gpps of minimum-size frames with zero output jitter, using under ~100 m of fibre and no packet RAM, the thesis is dead. That is a bench, not a foundry." },
+      { t: "table", head: ["Metric", "Why it is the right one"], rows: [
+        ["Packets/s per watt at minimum frame size", "The packet wall is the real wall; bandwidth-only metrics hide it"],
+        ["Output jitter, not average latency", "Determinism is the product; averages hide the failure"],
+        ["Buffered bits per rack unit", "Measures the glass-for-silicon trade directly"],
+        ["Energy per bit at the panel", "Captures the wire wall honestly, including optics"],
+      ] },
+      { t: "key", label: "The one-line thesis", html: "A switch that has no memory, because it was <b>never allowed to be surprised</b>." },
+      { t: "p", html: "Read next: IEEE 802.3dj (1.6 Tb/s Ethernet), co-packaged optics literature, optical burst switching and fibre delay-line buffers, deterministic networking, and the scheduling work behind modern AI fabrics. Then re-read your own preamble notes with the numbers in this course beside them." },
+    ],
+  },
+];
